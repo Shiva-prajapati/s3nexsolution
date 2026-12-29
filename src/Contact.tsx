@@ -1,20 +1,10 @@
 import { useRef, useState, type FormEvent } from 'react'
-import {
-  ArrowDown,
-  ArrowRight,
-  ArrowUp,
-  ArrowUpRight,
-  Copy,
-  Mail,
-  MessageCircle,
-  Instagram,
-  Check,
-} from 'lucide-react'
+import { ArrowDown, ArrowRight, ArrowUp, CircleCheck, Instagram, Mail } from 'lucide-react'
 import {
   BUSINESS_EMAIL,
   COMPANY_NAME,
   INSTAGRAM_URL,
-  WHATSAPP_NUMBER,
+  ENQUIRY_ENDPOINT,
   industries,
   services,
   type Enquire,
@@ -22,16 +12,10 @@ import {
 import { Brand, Modal, external } from './ui'
 
 export type Request = { service?: number; subject?: string; industry?: string }
-const whatsapp = WHATSAPP_NUMBER.replace(/\D/g, '')
+const demoRequest = 'I would like to request a product demonstration.'
 function Channels({ compact = false }: { compact?: boolean }) {
   return (
     <>
-      {whatsapp && (
-        <a {...external} href={'https://wa.me/' + whatsapp}>
-          <MessageCircle />
-          {compact ? 'WhatsApp' : 'Contact on WhatsApp'}
-        </a>
-      )}
       {!compact && INSTAGRAM_URL && (
         <a {...external} href={INSTAGRAM_URL}>
           <Instagram />
@@ -49,41 +33,65 @@ function Channels({ compact = false }: { compact?: boolean }) {
 }
 
 export function Contact({ request, select }: { request: Request; select: (value: Request) => void }) {
-  const [message, setMessage] = useState('')
-  const [review, setReview] = useState(false)
-  const [status, setStatus] = useState('')
-  const preview = useRef<HTMLTextAreaElement>(null)
-  function prepare(event: FormEvent<HTMLFormElement>) {
+  const [status, setStatus] = useState<'idle' | 'sending' | 'accepted' | 'error'>('idle')
+  const inFlight = useRef(false)
+  const sending = status === 'sending'
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const fields = new FormData(event.currentTarget)
-    const get = (name: string) => String(fields.get(name) ?? '').trim()
-    const text = [
-      'Hello ' + COMPANY_NAME + ',',
-      '',
-      request.subject || 'I am interested in discussing a digital solution for my business.',
-      '',
-      'Name — ' + get('name'),
-      'Business — ' + get('business'),
-      'Phone — ' + get('phone'),
-      'Email — ' + get('email'),
-      'Industry — ' + get('industry'),
-      'Required Service — ' + get('service'),
-      ...(get('budget') ? ['Estimated Budget — ' + get('budget')] : []),
-      'Requirements — ' + get('requirements'),
-      '',
-      'Please share the available solutions, demonstration and pricing details.',
-    ]
-    setStatus('')
-    setMessage(text.join('\n'))
-    setReview(true)
-  }
-  async function copy() {
+    if (inFlight.current || status === 'accepted') return
+    const form = event.currentTarget
+    const fields = new FormData(form)
+    if (fields.get('_gotcha')) return
+    const requirements = form.querySelector('textarea')!
+    if (!requirements.value.trim()) {
+      requirements.setCustomValidity('Please describe your project.')
+      requirements.reportValidity()
+      return
+    }
+
+    const body = new FormData()
+    for (const key of [
+      'name',
+      'business',
+      'phone',
+      'email',
+      'industry',
+      'service',
+      'budget',
+      '_gotcha',
+    ]) {
+      body.set(key, String(fields.get(key) ?? '').trim())
+    }
+    body.set('request', request.subject || 'Project enquiry')
+    body.set('message', requirements.value.trim())
+    body.set('_subject', 'S3NEX enquiry | ' + body.get('service'))
+
+    inFlight.current = true
+    setStatus('sending')
+    const controller = new AbortController()
+    const timeout = window.setTimeout(() => controller.abort(), 15000)
     try {
-      await navigator.clipboard.writeText(message)
-      setStatus('Enquiry copied')
+      const response = await fetch(ENQUIRY_ENDPOINT, {
+        method: 'POST',
+        headers: { Accept: 'application/json' },
+        body,
+        credentials: 'omit',
+        redirect: 'error',
+        signal: controller.signal,
+        keepalive: true,
+      })
+      if (!response.ok || (await response.json())?.ok !== true) {
+        throw new Error('Enquiry acceptance was not confirmed')
+      }
+      form.reset()
+      select({})
+      setStatus('accepted')
     } catch {
-      preview.current?.select()
-      setStatus(document.execCommand?.('copy') ? 'Enquiry copied' : 'Select and copy the text above.')
+      setStatus('error')
+    } finally {
+      window.clearTimeout(timeout)
+      inFlight.current = false
     }
   }
   return (
@@ -102,7 +110,7 @@ export function Contact({ request, select }: { request: Request; select: (value:
             <Channels />
             <button
               onClick={() => {
-                select({ ...request, subject: 'I would like to request a product demonstration.' })
+                select({ ...request, subject: demoRequest })
                 document.getElementById('project-form')?.scrollIntoView()
               }}
             >
@@ -113,178 +121,151 @@ export function Contact({ request, select }: { request: Request; select: (value:
         <form
           id="project-form"
           className="project-form"
-          onSubmit={prepare}
+          action={ENQUIRY_ENDPOINT}
+          method="post"
+          aria-busy={sending}
+          onSubmit={submit}
           onInput={(e) => (e.target as HTMLInputElement).setCustomValidity('')}
-          onSubmitCapture={(e) => {
-            const details = e.currentTarget.querySelector('textarea')!
-            if (!details.value.trim()) {
-              details.setCustomValidity('Please describe your project.')
-              details.reportValidity()
-              e.preventDefault()
-              e.stopPropagation()
-            }
-          }}
         >
-          <h3>Start a Project</h3>
-          {request.subject && (
-            <div className="purpose" role="status">
-              {request.subject}{' '}
-              <button type="button" onClick={() => select({ ...request, subject: undefined })}>
-                Clear
-              </button>
-            </div>
-          )}
-          <label>
-            Full Name
-            <input
-              required
-              name="name"
-              autoComplete="name"
-              pattern=".*\S.*"
-              placeholder="Your name"
-              maxLength={80}
-            />
-          </label>
-          <label>
-            Business Name
-            <input
-              required
-              name="business"
-              autoComplete="organization"
-              pattern=".*\S.*"
-              placeholder="Company or brand"
-              maxLength={120}
-            />
-          </label>
-          <label>
-            Phone Number
-            <input
-              required
-              name="phone"
-              type="tel"
-              pattern="(?=(?:\D*\d){7,15}\D*$)[+0-9 \(\)\-]+"
-              title="Enter a phone number with 7 to 15 digits"
-              autoComplete="tel"
-              placeholder="Include country code"
-              maxLength={25}
-            />
-          </label>
-          <label>
-            Email Address
-            <input
-              required
-              name="email"
-              type="email"
-              autoComplete="email"
-              maxLength={150}
-              placeholder="Your business email"
-            />
-          </label>
-          <label>
-            Industry
-            <select
-              required
-              name="industry"
-              value={request.industry ?? ''}
-              onChange={(e) => select({ ...request, industry: e.target.value })}
-            >
-              <option disabled value="">
-                Select industry
-              </option>
-              {industries.map(([title]) => (
-                <option key={title}>{title}</option>
-              ))}
-              <option>Other</option>
-            </select>
-          </label>
-          <label>
-            Required Service
-            <select
-              required
-              name="service"
-              value={request.service === undefined ? '' : services[request.service].title}
-              onChange={(e) =>
-                select({
-                  ...request,
-                  service: e.target.selectedIndex - 1,
-                  subject: request.subject?.includes('product demonstration')
-                    ? request.subject
-                    : undefined,
-                })
-              }
-            >
-              <option disabled value="">
-                Select a service
-              </option>
-              {services.map((s) => (
-                <option key={s.title}>{s.title}</option>
-              ))}
-            </select>
-          </label>
-          <label className="wide">
-            Estimated Budget (Optional)
-            <input name="budget" placeholder="Amount or range, including currency" maxLength={70} />
-          </label>
-          <label className="wide">
-            Project Requirements
-            <textarea
-              required
-              name="requirements"
-              placeholder="What would you like to build?"
-              maxLength={1800}
-              rows={4}
-            />
-          </label>
-          <p className="wide">
-            Review your enquiry, then send it to S3NEX through WhatsApp or email.
-          </p>
-          <button className="button primary wide">
-            Prepare Enquiry <ArrowRight size={17} />
-          </button>
-        </form>
-      </div>
-      {review && (
-        <Modal title="Review your enquiry" close={() => setReview(false)}>
-          <p>Edit your message, choose WhatsApp or email, then press Send in the app.</p>
-          <textarea
-            className="draft"
-            ref={preview}
-            aria-label="Editable enquiry"
-            rows={12}
-            value={message}
-            onChange={(e) => {
-              setMessage(e.target.value)
-              setStatus('')
-            }}
-          />
-          <div className="enquiry-actions">
-            {whatsapp && message.trim() && (
-              <a
-                className="button primary"
-                {...external}
-                href={'https://wa.me/' + whatsapp + '?text=' + encodeURIComponent(message)}
-              >
-                Open WhatsApp <ArrowUpRight size={16} />
-              </a>
+          <fieldset disabled={sending}>
+            <input type="text" name="_gotcha" hidden tabIndex={-1} autoComplete="off" />
+            <h3>Start a Project</h3>
+            {request.subject && (
+              <div className="purpose" role="status">
+                {request.subject}{' '}
+                <button type="button" onClick={() => select({ ...request, subject: undefined })}>
+                  Clear
+                </button>
+              </div>
             )}
-            {BUSINESS_EMAIL && message.trim() && (
-              <a
-                className="button subtle"
-                href={
-                  'mailto:' +
-                  BUSINESS_EMAIL +
-                  '?subject=Project%20enquiry&body=' +
-                  encodeURIComponent(message)
+            <label>
+              Full Name
+              <input
+                required
+                name="name"
+                autoComplete="name"
+                pattern=".*\S.*"
+                placeholder="Your name"
+                maxLength={80}
+              />
+            </label>
+            <label>
+              Business Name
+              <input
+                required
+                name="business"
+                autoComplete="organization"
+                pattern=".*\S.*"
+                placeholder="Company or brand"
+                maxLength={120}
+              />
+            </label>
+            <label>
+              Phone Number
+              <input
+                required
+                name="phone"
+                type="tel"
+                pattern="(?=(?:\D*\d){7,15}\D*$)[+0-9 \(\)\-]+"
+                title="Enter a phone number with 7 to 15 digits"
+                autoComplete="tel"
+                placeholder="Include country code"
+                maxLength={25}
+              />
+            </label>
+            <label>
+              Email Address
+              <input
+                required
+                name="email"
+                type="email"
+                autoComplete="email"
+                maxLength={150}
+                placeholder="Your business email"
+              />
+            </label>
+            <label>
+              Industry
+              <select
+                required
+                name="industry"
+                value={request.industry ?? ''}
+                onChange={(e) => select({ ...request, industry: e.target.value })}
+              >
+                <option disabled value="">
+                  Select industry
+                </option>
+                {industries.map(([title]) => (
+                  <option key={title}>{title}</option>
+                ))}
+                <option>Other</option>
+              </select>
+            </label>
+            <label>
+              Required Service
+              <select
+                required
+                name="service"
+                value={request.service === undefined ? '' : services[request.service].title}
+                onChange={(e) =>
+                  select({
+                    ...request,
+                    service: e.target.selectedIndex - 1,
+                    subject: request.subject === demoRequest ? demoRequest : undefined,
+                  })
                 }
               >
-                Open Email <Mail size={16} />
-              </a>
+                <option disabled value="">
+                  Select a service
+                </option>
+                {services.map((s) => (
+                  <option key={s.title}>{s.title}</option>
+                ))}
+              </select>
+            </label>
+            <label className="wide">
+              Estimated Budget (Optional)
+              <input name="budget" placeholder="Amount or range, including currency" maxLength={70} />
+            </label>
+            <label className="wide">
+              Project Requirements
+              <textarea
+                required
+                name="requirements"
+                placeholder="What would you like to build?"
+                maxLength={1800}
+                rows={4}
+              />
+            </label>
+            <p className="wide">
+              We use{' '}
+              <a {...external} href="https://shipmyform.com/privacy">
+                ShipMyForm
+              </a>{' '}
+              to receive your enquiry. Please leave out passwords and payment details.
+            </p>
+            {status === 'error' && (
+              <p className="wide form-error" role="alert">
+                We couldn’t confirm your submission. Your details are still here. Try again or email{' '}
+                <a href={'mailto:' + BUSINESS_EMAIL}>{BUSINESS_EMAIL}</a>.
+              </p>
             )}
-            <button className="text-link" disabled={!message.trim()} onClick={copy}>
-              Copy Enquiry {status === 'Enquiry copied' ? <Check size={18} /> : <Copy size={18} />}
+            <button className="button primary wide" type="submit">
+              {sending ? 'Submitting…' : status === 'error' ? 'Try Again' : 'Submit Enquiry'}
+              <ArrowRight size={17} />
             </button>
-          </div>
-          <p className="enquiry-status" role="status">{status}</p>
+          </fieldset>
+        </form>
+      </div>
+      {status === 'accepted' && (
+        <Modal title="Enquiry submitted" close={() => setStatus('idle')}>
+          <p role="status">
+            Thank you for contacting S3NEX Technologies. We’ll review your request and get in touch using
+            the details you provided.
+          </p>
+          <button className="button primary" onClick={() => setStatus('idle')}>
+            Done <CircleCheck size={18} />
+          </button>
         </Modal>
       )}
     </section>
@@ -346,14 +327,18 @@ export function Footer({ enquire }: { enquire: Enquire }) {
             {policy === 'Privacy Policy' ? (
               <>
                 <p>
-                  This website prepares your enquiry in your browser. It has no form submission server or
-                  tracking scripts. The introduction sets a session flag to avoid replaying. Demo changes
-                  and unsent form values are held in page memory.
+                  When you submit an enquiry, we send your contact details, business information, service
+                  selection, optional budget and project description to ShipMyForm. It filters spam,
+                  stores submissions in our form inbox and notifies us by email.
                 </p>
                 <p>
-                  Copying a message uses your device clipboard. Opening WhatsApp or email passes the
-                  draft to that service. Press Send in the app to deliver it to us. We use details you share with us
-                  to respond to your request. Please leave sensitive information out of forms and demos.
+                  We use your details to respond to your request. To ask about your information or
+                  request deletion, email <a href={'mailto:' + BUSINESS_EMAIL}>{BUSINESS_EMAIL}</a>. See{' '}
+                  <a {...external} href="https://shipmyform.com/privacy">
+                    ShipMyForm’s privacy policy
+                  </a>{' '}
+                  for processing details. Demo changes stay in your browser. We use a session flag to
+                  avoid replaying the introduction.
                 </p>
                 <p>
                   Our hosting provider may log standard connection details. External websites have their

@@ -32,8 +32,9 @@ Vite uses relative assets for both root and repository paths. The workflow reads
 
 ## Content and contacts
 
-- The Instagram profile URL, WhatsApp number with country code and business email in `src/config.ts` are public. Keep credentials out of this file.
-- Visitors can edit an enquiry, then open WhatsApp or their email app with an addressed draft. They must press Send in the app for it to reach the company. They can also copy the text. No server stores submissions, and the demo checkouts, reminders and invoices do not send anything.
+- The Instagram profile URL and business email in `src/config.ts` are public. Keep credentials out of this file.
+- The project, service, industry, portfolio and demo enquiry buttons lead to one form. Submit sends a single POST to ShipMyForm. A successful response means the provider accepted it. If delivery cannot be confirmed the form keeps the visitor's inputs for a manual retry. Demo purchases, gym records and sample invoices stay local.
+- **Email setup** — Open the ShipMyForm activation email in the business mailbox and confirm the published site. This enables email notifications and the private inbox. See [activation and limits](https://shipmyform.com/docs/instant) and [plan limits](https://shipmyform.com/pricing). Check the provider inbox and spam folders if a notification is missing. Recheck activation after changing the domain or recipient. No private API key is needed on the site.
 - Add work to `projects` in that same file. Supply the exact external URL, service index, verified features and image filenames from `public`. The Warriors Gym images are actual public desktop and mobile screenshots. The live project link uses https://warriorsgym.me/.
 - The vector mark and lettering were traced from the opening of the S3NEX Instagram reel. Replace `public/mark.svg` and `public/wordmark.svg` with master exports if needed. Hero and sample store artwork were generated for the site. The sharing image is `public/share.jpg` at 1200 × 630.
 - The WebGL sculpture initializes on pointer interaction, with a static image fallback and reduced-motion support. The intro plays once per tab session.
@@ -47,4 +48,4 @@ npx playwright install webkit firefox
 npm test
 ```
 
-Use `npm test -- --project=desktop` for a quick Chrome run. The suite checks navigation, responsive layout, product demos, enquiry preparation, the Instagram destination and project link attributes. It uses a simulated clipboard for the copy test. No live orders, social messages or customer data are needed.
+Use `npm test -- --project=desktop` for a quick Chrome run. The suite checks navigation, responsive layout, product demos, form validation and delivery, the Instagram destination and project link attributes. Tests intercept form submissions before they reach the network. No live orders, email or customer data are needed.

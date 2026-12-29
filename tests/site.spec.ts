@@ -2,6 +2,7 @@ import { test, expect, type Page } from '@playwright/test'
 
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
 const close = async (p: Page) => button(p, 'Close dialog').click()
+const endpoint = 'https://shipmyform.com/to/S3nexsoution4545@gmail.com'
 const errors = new WeakMap<Page, string[]>()
 test.beforeEach(async ({ page }) => {
   const records: string[] = []
@@ -13,8 +14,12 @@ test.beforeEach(async ({ page }) => {
   page.on('response', (r) => {
     if (r.status() >= 400) records.push(r.url())
   })
-  page.on('request', (r) => {
-    if (r.method() !== 'GET') records.push(r.method() + ' ' + r.url())
+  // Never let an automated test send a real form, even if the configured URL changes.
+  await page.route('**/*', (route) => {
+    const r = route.request()
+    if (r.method() === 'GET') return route.continue()
+    records.push('Unexpected ' + r.method() + ' to ' + r.url())
+    return route.abort()
   })
 })
 test.afterEach(async ({ page }) => expect(errors.get(page)).toEqual([]))
@@ -178,59 +183,97 @@ test('business filters, invoice, inventory, customers and reports', async ({ pag
   await button(p, 'Request This Solution').click()
   await expect(p.locator('[name=service]')).toHaveValue('Business Management Software')
 })
-test('enquiry addresses WhatsApp and email with the edited draft, and supports copying', async ({ page: p }) => {
-  await p.addInitScript(() =>
-    Object.defineProperty(navigator, 'clipboard', {
-      value: {
-        writeText: (text: string) => {
-          document.body.dataset.copied = text
-        },
-      },
-    }),
-  )
-  await p.goto('/')
-  await p.locator('header .button').click()
-  await button(p, 'Prepare Enquiry').click()
-  await expect(p.getByRole('dialog')).toHaveCount(0)
-  for (const [name, value] of Object.entries({
-    name: 'Sample Name',
-    business: 'Demo',
-    phone: '+91 90000 00000',
-    email: 'test@example.com',
-    requirements: 'Catalogue and booking form',
-  }))
-    await p.locator('[name="' + name + '"]').fill(value)
+const details = {
+  name: 'Sample Name',
+  business: 'Demo Company',
+  phone: '+91 90000 00000',
+  email: 'test@example.com',
+  budget: '₹30,000',
+  requirements: 'Website + CRM & payments\nमेरा बजट ₹30,000 है',
+}
+async function fillContact(p: Page) {
+  for (const [name, value] of Object.entries(details)) {
+    await p.locator('#project-form [name="' + name + '"]').fill(value)
+  }
   await p.locator('[name=industry]').selectOption({ index: 2 })
   await p.locator('[name=service]').selectOption({ index: 1 })
-  await button(p, 'Prepare Enquiry').click()
-  const draft = p.getByLabel('Editable enquiry')
-  await expect(draft).toHaveValue(/Website Development/)
-  const whatsapp = 'https://wa.me/919675009396'
-  const email = 'mailto:S3nexsoution4545@gmail.com'
-  const instagram = 'https://www.instagram.com/s3.nex.soution/'
-  for (const parent of ['.channels', 'footer']) {
-    await expect(p.locator(parent + ' a[href*="wa.me"]')).toHaveAttribute('href', whatsapp)
-    await expect(p.locator(parent + ' a[href^="mailto:"]')).toHaveAttribute('href', email)
-    await expect(p.locator(parent + ' a[href*="instagram.com"]')).toHaveAttribute('href', instagram)
-  }
-  const dialog = p.getByRole('dialog')
-  const openWA = dialog.getByRole('link', { name: 'Open WhatsApp' })
-  const openEmail = dialog.getByRole('link', { name: 'Open Email' })
-  const original = await draft.inputValue()
-  await expect(openWA).toHaveAttribute('href', whatsapp + '?text=' + encodeURIComponent(original))
-  await expect(openWA).toHaveAttribute('rel', 'noopener noreferrer')
-  await draft.fill('   ')
-  await expect(dialog.getByRole('link')).toHaveCount(0)
-  await expect(button(p, 'Copy Enquiry')).toBeDisabled()
-  const edited = 'Website + CRM & payments\nमेरा बजट ₹30,000 है'
-  await draft.fill(edited)
-  await expect(openWA).toHaveAttribute('href', whatsapp + '?text=' + encodeURIComponent(edited))
-  await expect(openEmail).toHaveAttribute(
+}
+
+test('one submit sends all fields and demo context without opening a messaging app', async ({
+  page: p,
+}) => {
+  const submissions: Record<string, FormDataEntryValue>[] = []
+  let release!: () => void
+  const gate = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await p.route(endpoint, async (route) => {
+    const r = route.request()
+    const headers = r.headers()
+    const multipart = new Response(new Uint8Array(r.postDataBuffer()!), {
+      headers: { 'Content-Type': headers['content-type'] },
+    })
+    submissions.push(Object.fromEntries(await multipart.formData()))
+    await gate
+    await route.fulfill({ headers: { 'Access-Control-Allow-Origin': '*' }, json: { ok: true } })
+  })
+  await p.goto('/')
+  await p.locator('header .button').click()
+  await expect(p.locator('a[href*="wa.me"], a[href*="whatsapp"]')).toHaveCount(0)
+  await expect(p.locator('footer .instagram')).toHaveAttribute(
     'href',
-    email + '?subject=Project%20enquiry&body=' + encodeURIComponent(edited),
+    'https://www.instagram.com/s3.nex.soution/',
   )
-  await button(p, 'Copy Enquiry').click()
-  await expect(p.locator('body')).toHaveAttribute('data-copied', edited)
-  await close(p)
+  await button(p, 'Submit Enquiry').click()
+  expect(submissions).toHaveLength(0)
+  await button(p, 'Request a Demo').click()
+  await fillContact(p)
+  await p.locator('[name=requirements]').fill('    ')
+  await button(p, 'Submit Enquiry').click()
+  expect(submissions).toHaveLength(0)
+  await p.locator('[name=requirements]').fill(details.requirements)
+  await button(p, 'Submit Enquiry').click()
+  await expect(button(p, 'Submitting…')).toBeDisabled()
+  await p.locator('#project-form').dispatchEvent('submit')
+  await expect.poll(() => submissions.length).toBe(1)
+  await expect(p.getByRole('dialog')).toHaveCount(0)
+  release()
+  await expect(p.getByRole('dialog', { name: 'Enquiry submitted' })).toBeVisible()
+  expect(submissions).toHaveLength(1)
+  const { requirements, ...other } = details
+  expect(submissions[0]).toMatchObject({
+    ...other,
+    industry: 'Retail & E-Commerce',
+    service: 'Website Development',
+    _subject: 'S3NEX enquiry | Website Development',
+    _gotcha: '',
+    request: 'I would like to request a product demonstration.',
+  })
+  expect(String(submissions[0].message).replaceAll('\r\n', '\n')).toEqual(requirements)
+  await button(p, 'Done').click()
+  await expect(p.locator('[name=email]')).toHaveValue('')
+  await expect(p.locator('[name=service]')).toHaveValue('')
   await checkLayout(p)
+})
+
+test('failed submissions keep client details and retry only when requested', async ({ page: p }) => {
+  let count = 0
+  await p.route(endpoint, async (route) => {
+    count++
+    await route.fulfill({
+      headers: { 'Access-Control-Allow-Origin': '*' },
+      json: { ok: count === 1 ? 'false' : true },
+    })
+  })
+  await p.goto('/#contact')
+  await fillContact(p)
+  await button(p, 'Submit Enquiry').click()
+  await expect(p.getByRole('alert')).toContainText('couldn’t confirm')
+  await expect(p.locator('[name=requirements]')).toHaveValue(details.requirements)
+  await expect(p.locator('[name=email]')).toHaveValue(details.email)
+  await expect(p.getByRole('dialog')).toHaveCount(0)
+  expect(count).toBe(1)
+  await button(p, 'Try Again').click()
+  await expect(p.getByRole('dialog', { name: 'Enquiry submitted' })).toBeVisible()
+  expect(count).toBe(2)
 })

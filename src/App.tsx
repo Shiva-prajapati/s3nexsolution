@@ -31,7 +31,7 @@ export default function App() {
   const [ready, load] = useState(false)
   const solutions = useRef<HTMLElement>(null)
   const enquire: Enquire = (service, subject, industry) => {
-    if (service !== undefined) select({ service, subject, industry })
+    select({ service, subject, industry })
     requestAnimationFrame(() => visit('contact'))
   }
   function showDemo(index: number) {

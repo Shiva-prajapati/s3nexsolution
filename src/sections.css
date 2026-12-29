@@ -624,31 +624,25 @@ footer a:hover {
   width: fit-content;
   overflow-wrap: anywhere;
 }
-.enquiry-actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
+.project-form fieldset {
+  display: contents;
 }
-.enquiry-actions .button {
-  padding: 0 14px;
-  gap: 10px;
+.project-form .button:disabled {
+  opacity: 0.7;
+  cursor: wait;
 }
-.enquiry-actions button,
-.enquiry-status {
-  grid-column: 1 / -1;
-  justify-self: center;
-  text-align: center;
+.project-form p a,
+.modal-inner p a {
+  color: #a7c4ff;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
 }
-.enquiry-status:empty {
-  display: none;
-}
-.modal-inner .draft {
-  max-height: 38svh;
-}
-@media (max-width: 530px) {
-  .enquiry-actions {
-    grid-template-columns: 1fr;
-  }
+.project-form .form-error {
+  border-left: 2px solid #ff9e91;
+  padding-left: 14px;
+  color: #ffcbc2;
+  margin: 0;
 }
 .channels svg,
 .footer-grid svg {
@@ -755,7 +749,6 @@ dialog::backdrop {
   right: 16px;
   top: 16px;
 }
-.draft,
 .sample,
 .simple-form label {
   margin-bottom: 20px;

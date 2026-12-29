@@ -1,9 +1,9 @@
 import { Globe2, ShoppingBag, Dumbbell, ChartNoAxesCombined, CodeXml, Workflow } from 'lucide-react'
 
 export const COMPANY_NAME = 'S3NEX Technologies'
-export const WHATSAPP_NUMBER = '919675009396'
 export const INSTAGRAM_URL = 'https://www.instagram.com/s3.nex.soution/'
 export const BUSINESS_EMAIL = 'S3nexsoution4545@gmail.com'
+export const ENQUIRY_ENDPOINT = 'https://shipmyform.com/to/' + BUSINESS_EMAIL
 export const CLIENT_WEBSITE = 'https://warriorsgym.me/'
 
 export const projects = [
