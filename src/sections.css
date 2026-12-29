@@ -684,7 +684,7 @@ footer a:hover {
 .purpose button {
   text-decoration: underline;
 }
-input,
+input:not([hidden]),
 select,
 textarea {
   min-width: 0;

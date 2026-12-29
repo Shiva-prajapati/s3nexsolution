@@ -220,6 +220,7 @@ test('one submit sends all fields and demo context without opening a messaging a
   await p.goto('/')
   await p.locator('header .button').click()
   await expect(p.locator('a[href*="wa.me"], a[href*="whatsapp"]')).toHaveCount(0)
+  await expect(p.locator('#project-form [name="_gotcha"]')).toBeHidden()
   await expect(p.locator('footer .instagram')).toHaveAttribute(
     'href',
     'https://www.instagram.com/s3.nex.soution/',
