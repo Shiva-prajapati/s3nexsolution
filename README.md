@@ -51,11 +51,7 @@ Open `/admin` on the production Vercel domain. There is no admin link in the pub
 
 ## Telegram
 
-Sign in at `/admin#telegram`. The website chat button is hidden by default. Preview the personal or business username you control before publishing. Telegram profile phone visibility is a separate setting in Telegram. Bot pairing does not automatically publish any username.
-
-To receive private alerts, create a dedicated bot via [BotFather](https://t.me/BotFather). Enter the token only in the HTTPS admin screen, open its pairing link in your own Telegram account and tap Start. Within 10 minutes choose Verify & send test. No other integration should be consuming the bot's updates. The test and notifications contain an admin link and no client details. A failed notification never discards an enquiry. Disconnect to stop alerts and revoke an exposed token via BotFather.
-
-The server stores settings separately from enquiries. It encrypts bot credentials in private Blob storage with a key derived from the production signing secret. Reconnect the bot after rotating that secret. Only the published username is returned by the public Telegram link endpoint. Changes may be cached for one minute.
+Sign in at `/admin#telegram`. Enter your public Telegram username or a direct `https://t.me/username` link, preview the destination and choose **Publish chat button**. The contact link and footer icon open your Telegram chat directly. Use **Hide link** to remove both. Changes may take a minute to appear after a reload. The site rejects phone-number links. Set phone visibility separately in Telegram under Settings → Privacy and Security → Phone Number.
 
 ## Browser checks
 

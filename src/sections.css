@@ -1110,11 +1110,16 @@ footer {
   background: linear-gradient(135deg, #6d27f1, #ce1379 60%, #ed741d);
 }
 .footer-icons .telegram {
-  background: #147cb653;
-  color: #9adfff;
+  background: linear-gradient(155deg, #39b7f5, #087fc5);
+  color: #fff;
+}
+.footer-icons .telegram svg {
+  width: 54%;
+  height: auto;
+  margin-right: 2px;
 }
 .footer-icons .telegram:hover {
-  background: #0977b5;
+  background: #1aa5eb;
   color: #fff;
 }
 @media (max-width: 420px) {

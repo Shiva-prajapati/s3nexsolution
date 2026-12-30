@@ -120,17 +120,7 @@ export function createHandler(store, env = process.env, telegram) {
         if (limited(req, 'submit')) return reply(429)
         const row = parseClient(data)
         if (!row) return reply(400)
-        const inserted = await store.change((rows) =>
-          rows.some((r) => r.id === row.id) ? null : [row, ...rows],
-        )
-        if (inserted && telegram) {
-          // Notification failure must not cause a duplicate enquiry or expose bot information.
-          try {
-            await telegram.notify()
-          } catch {
-            console.warn('S3NEX Telegram notification unavailable')
-          }
-        }
+        await store.change((rows) => (rows.some((r) => r.id === row.id) ? null : [row, ...rows]))
         return reply(201)
       }
 
@@ -168,9 +158,6 @@ export function createHandler(store, env = process.env, telegram) {
         return reply(200, { signedIn: true, rows })
       }
       if (data.action === 'telegram') {
-        // Limit calls to the Telegram API without delaying Hide or Disconnect.
-        if (['begin', 'finish', 'test'].includes(data.task) && limited(req, 'telegram'))
-          return reply(429)
         return reply(200, await telegram.manage(data))
       }
       if (

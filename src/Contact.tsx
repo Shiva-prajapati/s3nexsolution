@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { ArrowDown, ArrowRight, ArrowUp, CircleCheck, Instagram, Mail, Send } from 'lucide-react'
+import { ArrowDown, ArrowRight, ArrowUp, CircleCheck, Instagram, Mail } from 'lucide-react'
 import {
   BUSINESS_EMAIL,
   COMPANY_NAME,
@@ -12,6 +12,13 @@ import {
 import { Brand, Modal, external } from './ui'
 
 const production = 'https://s3nexsolution.vercel.app'
+function TelegramIcon() {
+  return (
+    <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+      <path d="M2.3 10.7 20.4 3c1.4-.57 2.05.17 1.78 1.7l-2.84 15.46c-.2 1.05-.93 1.35-1.84.74l-6.12-4.43c-.82-.59-.9-1-.2-1.7l6.97-6.54c.45-.42.13-.8-.43-.43l-9.46 6.15c-.61.4-1.25.47-1.97.24l-4.05-1.3c-1.45-.48-1.37-1.51.06-2.19Z" />
+    </svg>
+  )
+}
 const published = [production, 'https://shiva-prajapati.github.io'].includes(window.location.origin)
 let publicLink: Promise<string> | undefined
 function useTelegramLink() {
@@ -72,7 +79,7 @@ function Channels({ compact = false }: { compact?: boolean }) {
       )}
       {!compact && telegram && (
         <a {...external} href={telegram}>
-          <Send />
+          <TelegramIcon />
           Chat on Telegram
         </a>
       )}
@@ -361,7 +368,7 @@ export function Footer({ enquire }: { enquire: Enquire }) {
                 title="Chat on Telegram"
                 aria-label="S3NEX Technologies on Telegram"
               >
-                <Send size={20} />
+                <TelegramIcon />
               </a>
             )}
             <a

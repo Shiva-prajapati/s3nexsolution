@@ -806,17 +806,12 @@ dt {
 }
 .tg-settings h2 svg,
 .tg-settings a,
-.tg-text,
-.tg-settings .tg-account {
+.tg-text {
   color: #84c3ff;
 }
-.tg-settings > form,
-.tg-settings > section {
+.tg-settings > form {
   border-top: 1px solid var(--line);
   padding: 24px 0;
-}
-.tg-settings section form {
-  padding: 0;
 }
 .tg-settings .actions {
   margin-top: 16px;
@@ -833,18 +828,6 @@ dt {
   font-size: 13px;
   margin-top: 12px;
   line-height: 1.6;
-}
-.tg-settings ol {
-  padding-left: 20px;
-  line-height: 1.65;
-  color: #b2bed0;
-}
-.tg-settings li + li {
-  margin-top: 8px;
-}
-.tg-settings b {
-  color: #e5eeff;
-  font-weight: 550;
 }
 .tg-settings a svg {
   width: 14px;

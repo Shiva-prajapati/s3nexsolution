@@ -69,74 +69,34 @@ function scenario(telegram) {
   return { run, key, credentials, store }
 }
 
-test('Telegram settings require owner login, phone links stay hidden and alerts go only to a paired private chat', async () => {
-  const { store, credentials } = scenario()
-  const token = '123456789:' + randomBytes(28).toString('base64url')
-  const sent = []
-  let incoming = []
-  const service = telegramService(store, credentials, async (input, method, body) => {
-    assert.equal(input === token, true)
-    if (method === 'getMe') return { is_bot: true, username: 'SampleTestBot' }
-    if (method === 'getUpdates') return incoming
-    assert.equal(method, 'sendMessage')
-    sent.push(body)
-  })
-  const { run, key } = scenario(service)
+test('Only the owner can publish or hide the public Telegram contact', async () => {
+  const { store } = scenario()
+  const { run, key } = scenario(telegramService(store))
   const url = '/api/inbox?action=telegram-link'
   assert.deepEqual((await run({ url })).data, { username: '' })
-  assert.equal((await run({ body: { action: 'telegram', task: 'status' } })).code, 401)
+  assert.equal(
+    (await run({ body: { action: 'telegram', task: 'publish', username: 'Someone' } })).code,
+    401,
+  )
   const { cookie } = await run({ body: { action: 'login', key } })
-  const command = async (task, args = {}) =>
-    (await run({ cookie, body: { action: 'telegram', task, ...args } })).data
-  for (const username of ['+910000000000', 'id0000000000', 't.me/+910000000000', '@name?start=abc']) {
-    assert.equal((await command('publish', { username })).error, 'username')
+  const change = async (task, username) =>
+    (await run({ cookie, body: { action: 'telegram', task, username } })).data
+  for (const bad of [
+    '+910000000000',
+    'https://t.me/+910000000000',
+    'id0000000000',
+    'https://other.invalid/name',
+    '@name?start=x',
+  ]) {
+    assert.equal((await change('publish', bad)).error, 'username')
   }
-  const pending = (await command('begin', { token })).pending
-  assert.equal(pending.name, 'SampleTestBot')
-  assert.ok(!JSON.stringify(await store.load()).includes(token))
-  const message = {
-    text: '/start ' + pending.code,
-    chat: { type: 'private', id: 11 },
-    from: { is_bot: false, id: 11, username: 'SampleOwner' },
+  assert.equal((await change('begin')).error, 'invalid')
+  for (const good of ['@Sample_Studio', 'https://t.me/Sample_Studio/', 'Sample_Studio']) {
+    assert.deepEqual(await change('publish', good), { username: 'Sample_Studio' })
+    assert.deepEqual((await run({ url, origin: pages })).data, { username: 'Sample_Studio' })
   }
-  incoming = [
-    { message: { ...message, chat: { type: 'group', id: 11 } } },
-    { message: { ...message, text: '/start' } },
-  ]
-  assert.equal((await command('finish', { code: pending.code })).error, 'start')
-  assert.equal(sent.length, 0)
-  incoming.push({ message })
-  const state = await command('finish', { code: pending.code })
-  assert.equal(state.connected, 'SampleTestBot')
-  assert.equal(state.suggested, 'SampleOwner')
-  assert.equal(state.pending, null)
-  assert.equal((await command('finish', { code: pending.code })).error, 'expired')
-  assert.equal(sent.length, 1)
-  assert.deepEqual((await run({ url, cookie })).data, { username: '' })
-  await command('publish', { username: '@SampleOwner' })
-  assert.deepEqual((await run({ url, origin: pages })).data, { username: 'SampleOwner' })
-  assert.equal((await run({ url: submit, body: form })).code, 201)
-  assert.equal((await run({ url: submit, body: form })).code, 201)
-  assert.equal(sent.length, 2)
-  assert.equal(sent[1].chat_id, 11)
-  for (const text of [form.name, form.email, form.phone, form.message, token])
-    assert.ok(!JSON.stringify(sent).includes(text))
-  await command('hide')
+  await change('hide')
   assert.deepEqual((await run({ url })).data, { username: '' })
-  assert.equal((await command('disconnect')).connected, '')
-  await service.notify()
-  assert.equal(sent.length, 2)
-})
-
-test('an unavailable bot never rolls back the accepted enquiry', async () => {
-  const { run, key } = scenario({
-    notify: async () => {
-      throw new Error('offline')
-    },
-  })
-  const { cookie } = await run({ body: { action: 'login', key } })
-  assert.equal((await run({ url: submit, body: form })).code, 201)
-  assert.equal((await run({ cookie })).data.rows.length, 1)
 })
 
 test('private reads and updates require a valid unexpired session', async (t) => {
