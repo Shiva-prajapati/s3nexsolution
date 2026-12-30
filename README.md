@@ -39,6 +39,16 @@ Vite uses relative assets for both root and repository paths. The workflow reads
 - The vector mark and lettering were traced from the opening of the S3NEX Instagram reel. Replace `public/mark.svg` and `public/wordmark.svg` with master exports if needed. Hero and sample store artwork were generated for the site. The sharing image is `public/share.jpg` at 1200 × 630.
 - The WebGL sculpture initializes on pointer interaction, with a static image fallback and reduced-motion support. The intro plays once per tab session.
 
+## Private inbox on Vercel
+
+Open `/admin` on the production Vercel domain. There is no admin link in the public navigation. The sign-in screen is public. Only an authenticated session can read enquiries, change status or edit notes. Sign out after use, especially on a shared device. CSV downloads contain the filtered client records and private notes.
+
+- Vercel serves `admin.html` and the Node function at `/api/inbox`. GitHub Pages builds only the public site. Requests from either production site go to ShipMyForm first. After acceptance the browser sends a separate copy to the private inbox and retries transient failures once using the same request ID. A network failure or storage limit can prevent a copy from arriving. Check the original ShipMyForm inbox for missing or older submissions. The two systems do not sync edits or deletions.
+- The function uses a private Vercel Blob store with production-only `BLOB_READ_WRITE_TOKEN`. It reads fresh data and uses ETag checks when saving changes. The inbox is designed for a small volume of enquiries. Monitor usage and move to a paginated database before the stored JSON approaches the function response size limit. Anyone can submit the public form. Treat the contents as unverified.
+- `S3NEX_AUTH` is a sensitive production variable. It contains the SHA-256 digest of a random 24-byte base64url access key and an independent random 32-byte signing secret, both stored as hexadecimal and separated by a dot. Rotate both and redeploy to change the key and invalidate previous sessions. Never put credentials in frontend variables, the repository, static files or chat. Sessions last eight hours.
+- The Visitors link opens Vercel Web Analytics with the project owner's Vercel permissions. Tracking is limited to the public Vercel site. Review origins in `src/main.tsx`, `src/Contact.tsx`, `server/handler.js` and the canonical URL in `vite.config.ts` when changing domains.
+- Run `npm run test:inbox` for the session and storage tests. Local Playwright admin tests use simulated records and never log in to production.
+
 ## Browser checks
 
 Build first. Tests use the production preview on 127.0.0.1 port 4179. The desktop and laptop projects use installed Chrome and Edge locally. CI uses Playwright Chromium.

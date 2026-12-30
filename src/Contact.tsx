@@ -11,6 +11,29 @@ import {
 } from './config'
 import { Brand, Modal, external } from './ui'
 
+const production = 'https://s3nexsolution.vercel.app'
+// Keep the existing email delivery independent from the private production inbox.
+async function saveEnquiry(form: FormData) {
+  if (![production, 'https://shiva-prajapati.github.io'].includes(window.location.origin)) return
+  const body = JSON.stringify({ ...Object.fromEntries(form), id: crypto.randomUUID() })
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const response = await fetch(production + '/api/inbox?action=submit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body,
+        credentials: 'omit',
+        keepalive: true,
+        redirect: 'error',
+        signal: AbortSignal.timeout(12000),
+      })
+      if (response.status < 500) return
+    } catch {
+      // Retrying only the private copy with the same ID avoids a second email.
+    }
+  }
+}
+
 export type Request = { service?: number; subject?: string; industry?: string }
 const demoRequest = 'I would like to request a product demonstration.'
 function Channels({ compact = false }: { compact?: boolean }) {
@@ -84,6 +107,7 @@ export function Contact({ request, select }: { request: Request; select: (value:
       if (!response.ok || (await response.json())?.ok !== true) {
         throw new Error('Enquiry acceptance was not confirmed')
       }
+      void saveEnquiry(body)
       form.reset()
       select({})
       setStatus('accepted')
@@ -329,7 +353,8 @@ export function Footer({ enquire }: { enquire: Enquire }) {
                 <p>
                   When you submit an enquiry, we send your contact details, business information, service
                   selection, optional budget and project description to ShipMyForm. It filters spam,
-                  stores submissions in our form inbox and notifies us by email.
+                  stores submissions in our form inbox and notifies us by email. We also save a private
+                  copy on Vercel to track enquiries and follow up.
                 </p>
                 <p>
                   We use your details to respond to your request. To ask about your information or
@@ -341,8 +366,9 @@ export function Footer({ enquire }: { enquire: Enquire }) {
                   avoid replaying the introduction.
                 </p>
                 <p>
-                  Our hosting provider may log standard connection details. External websites have their
-                  own privacy policies.
+                  On our Vercel website, Vercel Web Analytics measures visits and page views. We exclude
+                  URL queries and form fields from these reports. Our hosting provider may log standard
+                  connection details. External websites have their own privacy policies.
                 </p>
               </>
             ) : (
