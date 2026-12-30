@@ -49,6 +49,14 @@ Open `/admin` on the production Vercel domain. There is no admin link in the pub
 - The Visitors link opens Vercel Web Analytics with the project owner's Vercel permissions. Tracking is limited to the public Vercel site. Review origins in `src/main.tsx`, `src/Contact.tsx`, `server/handler.js` and the canonical URL in `vite.config.ts` when changing domains.
 - Run `npm run test:inbox` for the session and storage tests. Local Playwright admin tests use simulated records and never log in to production.
 
+## Telegram
+
+Sign in at `/admin#telegram`. The website chat button is hidden by default. Preview the personal or business username you control before publishing. Telegram profile phone visibility is a separate setting in Telegram. Bot pairing does not automatically publish any username.
+
+To receive private alerts, create a dedicated bot via [BotFather](https://t.me/BotFather). Enter the token only in the HTTPS admin screen, open its pairing link in your own Telegram account and tap Start. Within 10 minutes choose Verify & send test. No other integration should be consuming the bot's updates. The test and notifications contain an admin link and no client details. A failed notification never discards an enquiry. Disconnect to stop alerts and revoke an exposed token via BotFather.
+
+The server stores settings separately from enquiries. It encrypts bot credentials in private Blob storage with a key derived from the production signing secret. Reconnect the bot after rotating that secret. Only the published username is returned by the public Telegram link endpoint. Changes may be cached for one minute.
+
 ## Browser checks
 
 Build first. Tests use the production preview on 127.0.0.1 port 4179. The desktop and laptop projects use installed Chrome and Edge locally. CI uses Playwright Chromium.

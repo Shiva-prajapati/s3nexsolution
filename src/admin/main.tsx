@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { createRoot } from 'react-dom/client'
+import { TelegramSettings } from './TelegramSettings'
 import {
   ArrowLeft,
   ArrowRight,
@@ -21,6 +22,7 @@ import {
   Phone,
   RefreshCw,
   Search,
+  Send,
   ShieldCheck,
   Timer,
   X,
@@ -289,6 +291,7 @@ function Workspace({
   const [filter, setFilter] = useState('All')
   const [search, setSearch] = useState('')
   const [selected, select] = useState<Enquiry>()
+  const [telegram, showTelegram] = useState(location.hash === '#telegram')
   const [busy, setBusy] = useState('')
   const [page, setPage] = useState(0)
   const [error, setError] = useState('')
@@ -320,6 +323,14 @@ function Workspace({
         <div className="wrap across">
           <Logo />
           <nav>
+            <button
+              className="tg-launch"
+              onClick={() => showTelegram(true)}
+              aria-label="Telegram settings"
+            >
+              <Send />
+              <span>Telegram</span>
+            </button>
             <a {...external} href={analytics}>
               <BarChart3 />
               Visitors
@@ -468,6 +479,15 @@ function Workspace({
           </a>
         </footer>
       </main>
+      {telegram && (
+        <TelegramSettings
+          expired={expired}
+          close={() => {
+            if (location.hash === '#telegram') history.replaceState(null, '', location.pathname)
+            showTelegram(false)
+          }}
+        />
+      )}
       {selected && (
         <Details
           row={selected}

@@ -1,6 +1,57 @@
 import { test, expect } from '@playwright/test'
 
 test.skip(Boolean(process.env.GITHUB_ACTIONS), 'The static Pages build excludes the Vercel admin entry.')
+test('Telegram link privacy and private chat setup', async ({ page: p }) => {
+  const settings: {
+    username: string
+    connected: string
+    pending: null | { name: string; code: string }
+  } = { username: '', connected: '', pending: null }
+  await p.route('**/api/inbox*', async (route) => {
+    const data = route.request().postDataJSON()
+    if (!data) return route.fulfill({ json: { signedIn: true, rows: [] } })
+    expect(data.action).toBe('telegram')
+    if (data.task === 'begin') settings.pending = { name: 'TestOnlyBot', code: 'dummy' }
+    if (data.task === 'finish') {
+      settings.pending = null
+      settings.connected = 'TestOnlyBot'
+    }
+    if (data.task === 'publish') settings.username = 'Sample_Studio'
+    if (data.task === 'hide') settings.username = ''
+    return route.fulfill({ json: settings })
+  })
+  await p.goto('/admin.html#telegram')
+  const dialog = p.getByRole('dialog', { name: 'Telegram settings' })
+  const name = dialog.getByLabel('Your Telegram username')
+  await expect(name).toBeVisible()
+  await expect
+    .poll(() => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    .toBe(true)
+  if (process.env.CAPTURE_ADMIN)
+    await p.screenshot({ path: '.work/tg-' + p.viewportSize()!.width + '.jpg' })
+  await name.fill('+910000000000')
+  await expect(dialog.getByText('Publish chat button')).toBeDisabled()
+  await name.fill('@Sample_Studio')
+  await expect(
+    dialog
+      .getByText(/before publishing/)
+      .filter({ hasNotText: 'Phone Number' })
+      .first(),
+  ).toHaveAttribute('href', 'https://t.me/Sample_Studio')
+  await dialog.getByText('Publish chat button').click()
+  await dialog.getByText('Hide link').click()
+  await expect(name).toHaveValue('')
+  await dialog.getByLabel('BotFather token').fill('mock-private')
+  await dialog.getByText('Connect bot').click()
+  await expect(dialog.getByText('Open @TestOnlyBot')).toHaveAttribute(
+    'href',
+    'https://t.me/TestOnlyBot?start=dummy',
+  )
+  await dialog.getByText('Verify & send test').click()
+  await expect(dialog.getByText('Disconnect')).toBeVisible()
+  await dialog.getByRole('button', { name: 'Close' }).click()
+  await expect(dialog).toHaveCount(0)
+})
 test('owner sign-in, filtering, editing, CSV and sign out', async ({ page: p }) => {
   let signedIn = false
   const row = {

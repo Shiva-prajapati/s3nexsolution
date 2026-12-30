@@ -768,3 +768,112 @@ dt {
     animation: none;
   }
 }
+.tg-launch {
+  color: #91cfff;
+}
+.tg-settings {
+  padding: 0 26px 30px;
+}
+.tg-settings .tg-top,
+.tg-settings .tg-feedback {
+  position: sticky;
+  top: 0;
+  background: #10151e;
+  z-index: 1;
+}
+.tg-settings .tg-top {
+  height: 75px;
+}
+.tg-settings .tg-feedback {
+  top: 74px;
+}
+.tg-feedback p {
+  margin: 0;
+  padding: 8px 0 12px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.tg-settings .tg-done {
+  color: #7ce3bb;
+}
+.tg-settings h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 22px;
+}
+.tg-settings h2 svg,
+.tg-settings a,
+.tg-text,
+.tg-settings .tg-account {
+  color: #84c3ff;
+}
+.tg-settings > form,
+.tg-settings > section {
+  border-top: 1px solid var(--line);
+  padding: 24px 0;
+}
+.tg-settings section form {
+  padding: 0;
+}
+.tg-settings .actions {
+  margin-top: 16px;
+}
+.tg-settings .actions .primary {
+  margin: 0;
+  flex: 1;
+  width: auto;
+}
+.tg-settings input {
+  display: block;
+}
+.tg-settings .tg-text {
+  font-size: 13px;
+  margin-top: 12px;
+  line-height: 1.6;
+}
+.tg-settings ol {
+  padding-left: 20px;
+  line-height: 1.65;
+  color: #b2bed0;
+}
+.tg-settings li + li {
+  margin-top: 8px;
+}
+.tg-settings b {
+  color: #e5eeff;
+  font-weight: 550;
+}
+.tg-settings a svg {
+  width: 14px;
+  height: 14px;
+}
+@media (max-width: 550px) {
+  .tg-settings {
+    padding-inline: 18px;
+  }
+  .tg-settings .primary,
+  .tg-settings .outline {
+    padding: 12px 9px;
+  }
+  .tg-settings .actions {
+    gap: 8px;
+  }
+  .tg-launch span {
+    display: none;
+  }
+  nav .tg-launch svg {
+    display: block;
+    width: 19px;
+    height: 19px;
+  }
+  .tg-launch {
+    width: 34px;
+    height: 42px;
+  }
+  nav {
+    gap: 11px;
+  }
+}

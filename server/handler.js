@@ -63,7 +63,7 @@ function hasSession(cookies, secret) {
   return Number(expires) > Date.now() && equalHex(sig, sign(expires + '.' + nonce, secret))
 }
 
-export function createHandler(store, env = process.env) {
+export function createHandler(store, env = process.env, telegram) {
   // Per-instance throttle. Use a random 192-bit key, never a human-chosen password.
   const counters = new Map()
   function limited(req, operation) {
@@ -88,7 +88,8 @@ export function createHandler(store, env = process.env) {
       res.end(JSON.stringify(obj))
     }
     const origin = req.headers.origin
-    const capture = new URL(req.url, 'https://localhost').searchParams.get('action') === 'submit'
+    const action = new URL(req.url, 'https://localhost').searchParams.get('action')
+    const capture = action === 'submit'
     const method = req.method
     if (capture && origin === PAGES) {
       res.setHeader('Access-Control-Allow-Origin', PAGES)
@@ -104,6 +105,13 @@ export function createHandler(store, env = process.env) {
       if (Number(req.headers['content-length']) > 16384) return reply(413)
     }
     try {
+      if (method === 'GET' && action === 'telegram-link') {
+        // This is the only public read. Respond with an opted-in username only.
+        const username = await telegram.publicName()
+        res.setHeader('Access-Control-Allow-Origin', '*')
+        res.setHeader('Vercel-CDN-Cache-Control', 'public, max-age=60')
+        return reply(200, { username })
+      }
       const data = method === 'POST' ? req.body : null
       if (method === 'POST' && (!data || typeof data !== 'object' || Array.isArray(data)))
         return reply(400)
@@ -112,7 +120,17 @@ export function createHandler(store, env = process.env) {
         if (limited(req, 'submit')) return reply(429)
         const row = parseClient(data)
         if (!row) return reply(400)
-        await store.change((rows) => (rows.some((r) => r.id === row.id) ? null : [row, ...rows]))
+        const inserted = await store.change((rows) =>
+          rows.some((r) => r.id === row.id) ? null : [row, ...rows],
+        )
+        if (inserted && telegram) {
+          // Notification failure must not cause a duplicate enquiry or expose bot information.
+          try {
+            await telegram.notify()
+          } catch {
+            console.warn('S3NEX Telegram notification unavailable')
+          }
+        }
         return reply(201)
       }
 
@@ -148,6 +166,12 @@ export function createHandler(store, env = process.env) {
       if (method === 'GET') {
         const { rows } = await store.load()
         return reply(200, { signedIn: true, rows })
+      }
+      if (data.action === 'telegram') {
+        // Limit calls to the Telegram API without delaying Hide or Disconnect.
+        if (['begin', 'finish', 'test'].includes(data.task) && limited(req, 'telegram'))
+          return reply(429)
+        return reply(200, await telegram.manage(data))
       }
       if (
         data.action !== 'update' ||

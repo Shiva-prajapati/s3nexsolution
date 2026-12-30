@@ -2,9 +2,7 @@ import { get, put, BlobPreconditionFailedError } from '@vercel/blob'
 import { setTimeout as delay } from 'node:timers/promises'
 
 // One small business inbox. ETag checks prevent concurrent changes from being lost.
-const path = 's3nex/inbox-v1.json'
-
-export function repository(read = get, write = put) {
+export function repository(read = get, write = put, path = 's3nex/inbox-v1.json') {
   async function load() {
     const result = await read(path, { access: 'private', useCache: false })
     if (!result) return { rows: [], etag: null }
@@ -17,7 +15,7 @@ export function repository(read = get, write = put) {
     for (let i = 0; i < 5; i++) {
       const { rows, etag } = await load()
       const next = update(rows)
-      if (!next) return
+      if (!next) return false
       try {
         await write(path, JSON.stringify(next), {
           access: 'private',
@@ -25,7 +23,7 @@ export function repository(read = get, write = put) {
           addRandomSuffix: false,
           ...(etag ? { allowOverwrite: true, ifMatch: etag } : { allowOverwrite: false }),
         })
-        return
+        return true
       } catch (err) {
         // The first concurrent create can return a plain "already exists" error.
         if (etag && !(err instanceof BlobPreconditionFailedError)) throw err

@@ -1109,6 +1109,23 @@ footer {
 .footer-icons .instagram:hover {
   background: linear-gradient(135deg, #6d27f1, #ce1379 60%, #ed741d);
 }
+.footer-icons .telegram {
+  background: #147cb653;
+  color: #9adfff;
+}
+.footer-icons .telegram:hover {
+  background: #0977b5;
+  color: #fff;
+}
+@media (max-width: 420px) {
+  .footer-icons:has(.telegram) {
+    gap: 5px;
+  }
+  .footer-icons:has(.telegram) .circle {
+    width: 37px;
+    height: 37px;
+  }
+}
 @media (max-width: 740px) {
   .demo-select {
     align-items: stretch;

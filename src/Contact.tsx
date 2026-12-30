@@ -1,5 +1,5 @@
-import { useRef, useState, type FormEvent } from 'react'
-import { ArrowDown, ArrowRight, ArrowUp, CircleCheck, Instagram, Mail } from 'lucide-react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { ArrowDown, ArrowRight, ArrowUp, CircleCheck, Instagram, Mail, Send } from 'lucide-react'
 import {
   BUSINESS_EMAIL,
   COMPANY_NAME,
@@ -12,9 +12,33 @@ import {
 import { Brand, Modal, external } from './ui'
 
 const production = 'https://s3nexsolution.vercel.app'
+const published = [production, 'https://shiva-prajapati.github.io'].includes(window.location.origin)
+let publicLink: Promise<string> | undefined
+function useTelegramLink() {
+  const [link, setLink] = useState('')
+  useEffect(() => {
+    if (!published) return
+    publicLink ??= fetch(production + '/api/inbox?action=telegram-link', {
+      credentials: 'omit',
+      redirect: 'error',
+    })
+      .then(async (response) => {
+        if (!response.ok) return ''
+        const { username } = await response.json()
+        return typeof username === 'string' &&
+          /^[a-z][a-z0-9_]{4,31}$/i.test(username) &&
+          !/\d{10}/.test(username)
+          ? 'https://t.me/' + username
+          : ''
+      })
+      .catch(() => '')
+    void publicLink.then(setLink)
+  }, [])
+  return link
+}
 // Keep the existing email delivery independent from the private production inbox.
 async function saveEnquiry(form: FormData) {
-  if (![production, 'https://shiva-prajapati.github.io'].includes(window.location.origin)) return
+  if (!published) return
   const body = JSON.stringify({ ...Object.fromEntries(form), id: crypto.randomUUID() })
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
@@ -37,12 +61,19 @@ async function saveEnquiry(form: FormData) {
 export type Request = { service?: number; subject?: string; industry?: string }
 const demoRequest = 'I would like to request a product demonstration.'
 function Channels({ compact = false }: { compact?: boolean }) {
+  const telegram = useTelegramLink()
   return (
     <>
       {!compact && INSTAGRAM_URL && (
         <a {...external} href={INSTAGRAM_URL}>
           <Instagram />
           Connect on Instagram
+        </a>
+      )}
+      {!compact && telegram && (
+        <a {...external} href={telegram}>
+          <Send />
+          Chat on Telegram
         </a>
       )}
       {BUSINESS_EMAIL && (
@@ -298,6 +329,7 @@ export function Contact({ request, select }: { request: Request; select: (value:
 
 export function Footer({ enquire }: { enquire: Enquire }) {
   const [policy, setPolicy] = useState('')
+  const telegram = useTelegramLink()
   return (
     <footer>
       <div className="wrap">
@@ -321,6 +353,17 @@ export function Footer({ enquire }: { enquire: Enquire }) {
             <a href="#solutions">Product Demos</a>
           </div>
           <div className="footer-icons">
+            {telegram && (
+              <a
+                className="circle telegram"
+                {...external}
+                href={telegram}
+                title="Chat on Telegram"
+                aria-label="S3NEX Technologies on Telegram"
+              >
+                <Send size={20} />
+              </a>
+            )}
             <a
               className="circle instagram"
               {...external}
